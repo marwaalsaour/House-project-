@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Newton's Cradle</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body,
+      #app {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #1e1a16;
+      }
+
+      canvas {
+        display: block;
+      }
+
+      .title {
+        position: fixed;
+        top: 28px;
+        right: 32px;
+        color: rgba(255, 255, 255, 0.92);
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 1.35rem;
+        font-weight: 300;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .hint {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: rgba(255, 255, 255, 0.45);
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 0.85rem;
+        letter-spacing: 0.04em;
+        pointer-events: none;
+        user-select: none;
+        text-align: center;
+        line-height: 1.6;
+      }
+
+      .vars-panel {
+        position: fixed;
+        top: 28px;
+        left: 28px;
+        width: 280px;
+        min-width: 280px;
+        max-width: 280px;
+        flex-shrink: 0;
+        background: rgba(18, 18, 28, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        padding: 0;
+        color: #fff;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 14px;
+        backdrop-filter: blur(8px);
+        z-index: 10;
+        transform: none;
+        overflow: hidden;
+      }
+
+      .vars-panel-header {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 16px;
+        border: none;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.9);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+        text-align: right;
+      }
+
+      .vars-panel-header:hover {
+        color: #fff;
+      }
+
+      .vars-panel-chevron {
+        width: 8px;
+        height: 8px;
+        border-left: 2px solid #b8955a;
+        border-bottom: 2px solid #b8955a;
+        transform: rotate(-45deg);
+        transition: transform 0.25s ease;
+        flex-shrink: 0;
+      }
+
+      .vars-panel--collapsed .vars-panel-chevron {
+        transform: rotate(135deg);
+      }
+
+      .vars-panel-body {
+        max-height: 720px;
+        opacity: 1;
+        overflow: hidden;
+        padding: 0 16px 16px;
+        transition:
+          max-height 0.3s ease,
+          opacity 0.25s ease,
+          padding 0.3s ease;
+      }
+
+      .vars-panel--collapsed .vars-panel-body {
+        max-height: 0;
+        opacity: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        pointer-events: none;
+      }
+
+      .vars-panel h2 {
+        display: none;
+      }
+
+      .vars-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      .vars-table th,
+      .vars-table td {
+        padding: 10px 8px;
+        text-align: right;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        vertical-align: middle;
+      }
+
+      .vars-table th {
+        color: rgba(255, 255, 255, 0.55);
+        font-weight: 500;
+        width: 45%;
+      }
+
+      .vars-table tr:last-child th,
+      .vars-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .vars-table input[type='range'] {
+        width: 100%;
+        accent-color: #b8955a;
+      }
+
+      .vars-table select {
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.06);
+        color: #fff;
+        font-family: inherit;
+        font-size: 13px;
+        outline: none;
+      }
+
+      .vars-table select:focus {
+        border-color: #b8955a;
+      }
+
+      .vars-value {
+        display: inline-block;
+        min-width: 24px;
+        text-align: center;
+        color: #b8955a;
+        font-weight: 600;
+      }
+
+      .vars-apply {
+        width: 100%;
+        margin-top: 12px;
+        padding: 8px 12px;
+        border: none;
+        border-radius: 8px;
+        background: #b8955a;
+        color: #111;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .vars-apply:hover {
+        background: #c9a56a;
+      }
+
+      .energy-panel {
+        position: fixed;
+        right: 28px;
+        bottom: 28px;
+        width: 300px;
+        background: rgba(18, 18, 28, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        padding: 16px;
+        color: #fff;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 13px;
+        backdrop-filter: blur(8px);
+        z-index: 10;
+        opacity: 0;
+        transform: translateY(8px);
+        pointer-events: none;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+      }
+
+      .energy-panel--active {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .energy-panel h2 {
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 10px;
+        letter-spacing: 0.06em;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      .energy-values {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+
+      .energy-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 0;
+      }
+
+      .energy-label {
+        color: rgba(255, 255, 255, 0.65);
+      }
+
+      .energy-value {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .energy-value--kinetic {
+        color: #5a9fd4;
+      }
+
+      .energy-value--potential {
+        color: #5ec9a0;
+      }
+
+      .energy-value--total {
+        color: #d4a85a;
+      }
+
+      .energy-chart {
+        width: 100%;
+        height: 130px;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.25);
+        display: block;
+      }
+
+      .energy-legend {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        margin-top: 8px;
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.55);
+      }
+
+      .energy-legend span::before {
+        content: '';
+        display: inline-block;
+        width: 10px;
+        height: 3px;
+        margin-left: 4px;
+        vertical-align: middle;
+        border-radius: 2px;
+      }
+
+      .energy-legend .legend-kinetic::before {
+        background: #5a9fd4;
+      }
+
+      .energy-legend .legend-potential::before {
+        background: #5ec9a0;
+      }
+
+      .energy-legend .legend-total::before {
+        background: #d4a85a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <aside id="vars-panel" class="vars-panel">
+      <button
+        id="vars-panel-toggle"
+        class="vars-panel-header"
+        type="button"
+        aria-expanded="true"
+        aria-controls="vars-panel-body"
+      >
+        <span>المتغيرات</span>
+        <span class="vars-panel-chevron" aria-hidden="true"></span>
+      </button>
+      <div id="vars-panel-body" class="vars-panel-body">
+      <table class="vars-table">
+        <tbody>
+          <tr>
+            <th>عدد الكرات</th>
+            <td>
+              <input
+                id="var-ball-count"
+                type="range"
+                min="2"
+                max="12"
+                step="1"
+                value="5"
+              />
+              <span id="var-ball-count-value" class="vars-value">5</span>
+            </td>
+          </tr>
+          <tr>
+            <th>عدد الكرات المرفوعة</th>
+            <td>
+              <input
+                id="var-lift-count"
+                type="range"
+                min="1"
+                max="4"
+                step="1"
+                value="4"
+              />
+              <span id="var-lift-count-value" class="vars-value">4</span>
+            </td>
+          </tr>
+          <tr>
+            <th>مادة الكرات</th>
+            <td>
+              <select id="var-ball-material">
+                <option value="metal">معدن</option>
+                <option value="rubber">مطاط</option>
+                <option value="plastic">بلاستيك</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th>طول الخيط (سم)</th>
+            <td>
+              <input
+                id="var-string-length"
+                type="range"
+                min="17"
+                max="24"
+                step="1"
+                value="20"
+              />
+              <span id="var-string-length-value" class="vars-value">20 سم</span>
+            </td>
+          </tr>
+          <tr>
+            <th>مقاومة الهواء (c)</th>
+            <td>
+              <input
+                id="var-air-resistance"
+                type="range"
+                min="0"
+                max="0.4"
+                step="0.01"
+                value="0.04"
+              />
+              <span id="var-air-resistance-value" class="vars-value">0.04</span>
+            </td>
+          </tr>
+          <tr>
+            <th>معامل الارتداد (e)</th>
+            <td>
+              <input
+                id="var-restitution"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value="0.98"
+              />
+              <span id="var-restitution-value" class="vars-value">0.98</span>
+            </td>
+          </tr>
+          <tr>
+            <th>معامل الاحتكاك (b)</th>
+            <td>
+              <input
+                id="var-pivot-friction"
+                type="range"
+                min="0"
+                max="0.2"
+                step="0.01"
+                value="0.03"
+              />
+              <span id="var-pivot-friction-value" class="vars-value">0.03</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <button id="var-apply" class="vars-apply" type="button">تطبيق</button>
+      </div>
+    </aside>
+    <aside id="energy-panel" class="energy-panel">
+      <h2>الطاقة</h2>
+      <div class="energy-values">
+        <div class="energy-row">
+          <span class="energy-label">الطاقة الحركية (KE)</span>
+          <span id="energy-kinetic" class="energy-value energy-value--kinetic">0.00 J</span>
+        </div>
+        <div class="energy-row">
+          <span class="energy-label">الطاقة الكامنة (PE)</span>
+          <span id="energy-potential" class="energy-value energy-value--potential">0.00 J</span>
+        </div>
+        <div class="energy-row">
+          <span class="energy-label">الطاقة الكلية (E)</span>
+          <span id="energy-total" class="energy-value energy-value--total">0.00 J</span>
+        </div>
+      </div>
+      <canvas id="energy-chart" class="energy-chart" width="268" height="130"></canvas>
+      <div class="energy-legend">
+        <span class="legend-potential">كامنة</span>
+        <span class="legend-kinetic">حركية</span>
+        <span class="legend-total">كلية</span>
+      </div>
+    </aside>
+    <p class="title">Newton's Cradle</p>
+    <p class="hint">XY: اسحب من الطرف — Ctrl+سحب كرة: للأعلى=خلف، للأسفل=أمام — Shift+سحب البندول: انقله على المكتب</p>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
