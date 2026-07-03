@@ -1233,6 +1233,7 @@ export class Moving {
     const outgoingSet = this.activeOutgoingGroup
       ? new Set(this.activeOutgoingGroup.indices)
       : null
+    const stationarySet = this.getStationaryIndices()
 
     for (let pass = 0; pass < 6; pass++) {
       for (let i = 0; i < this.balls.length - 1; i++) {
@@ -1263,11 +1264,11 @@ export class Moving {
           const leftShare = rightCoupling / couplingSum
           const rightShare = leftCoupling / couplingSum
 
-          if (leftCoupling > 0.02) {
+          if (leftCoupling > 0.02 && !stationarySet?.has(i)) {
             left.angle -=
               (compression * leftShare) / (left.length * leftCoupling)
           }
-          if (rightCoupling > 0.02) {
+          if (rightCoupling > 0.02 && !stationarySet?.has(i + 1)) {
             right.angle +=
               (compression * rightShare) / (right.length * rightCoupling)
           }
@@ -1280,9 +1281,17 @@ export class Moving {
         const leftShare = rightInertia / inertiaSum
         const rightShare = leftInertia / inertiaSum
 
-        left.angle -= (compression * leftShare) / left.length
-        right.angle += (compression * rightShare) / right.length
+        if (!stationarySet?.has(i)) {
+          left.angle -= (compression * leftShare) / left.length
+        }
+        if (!stationarySet?.has(i + 1)) {
+          right.angle += (compression * rightShare) / right.length
+        }
       }
+    }
+
+    if (incomingSet?.size) {
+      this.synchronizeIncomingGroup()
     }
   }
 
@@ -1301,6 +1310,60 @@ export class Moving {
 
   position(ball, deltaTime) {
     return ball.angle
+  }
+
+  clearXyPendingIfMissed() {
+    if (!this.pendingTransfer?.active) return
+    if (this.pendingTransfer.transferMode === 'zy-pair') return
+    if (this.pendingTransfer.swingPlane === SWING_PLANE_ZY) return
+
+    const incoming = this.getIncomingGroupIndices()
+    if (!incoming?.length) return
+
+    const leaderIndex = this.getIncomingLeaderIndex()
+    const strikerIndex = this.getContactStrikerIndex()
+    const leader = this.balls[leaderIndex]
+    const striker = this.balls[strikerIndex]
+
+    if (!leader || !striker) {
+      this.clearPendingTransfer()
+      return
+    }
+
+    const releaseAngle = this.pendingTransfer.releaseAngle ?? leader.angle
+    const crossedBottom =
+      Math.abs(releaseAngle) > 0.05 &&
+      Math.sign(leader.angle) !== Math.sign(releaseAngle) &&
+      Math.abs(leader.angle) < this.getStrikeNearBottomLimit()
+
+    const neighborIndex =
+      this.pendingTransfer.side === 'left'
+        ? strikerIndex + 1
+        : strikerIndex - 1
+    const neighbor = this.balls[neighborIndex]
+    const inContact =
+      neighbor &&
+      this.isPairInContact(
+        this.balls[Math.min(strikerIndex, neighborIndex)],
+        this.balls[Math.max(strikerIndex, neighborIndex)]
+      )
+
+    if (crossedBottom && !inContact) {
+      this.clearPendingTransfer()
+      return
+    }
+
+    const groupSettled = incoming.every((index) => {
+      const ball = this.balls[index]
+      return (
+        Math.abs(ball.angle) < 0.03 &&
+        Math.abs(ball.angularVelocity) < 0.04
+      )
+    })
+
+    if (groupSettled && !inContact) {
+      this.clearPendingTransfer()
+    }
   }
 
   clearZyPendingIfMissed() {
@@ -1378,9 +1441,11 @@ export class Moving {
     }
 
     this.separateOverlaps()
+    this.enforceStationaryBalls(this.getStationaryIndices())
     this.clampAllBallsToFrame()
     this.synchronizeActiveGroups()
     this.clearZyPendingIfMissed()
+    this.clearXyPendingIfMissed()
 
     for (const ball of this.balls) {
       this.momentum(ball)
@@ -1457,6 +1522,52 @@ export class Moving {
       ball.collisionForce = 0
       ball.totalForce = 0
       ball.acceleration = 0
+    }
+
+    this.synchronizeLiftedGroup(indices, direction)
+    this.resetBallsOutside(indices)
+  }
+
+  synchronizeLiftedGroup(indices, direction = null) {
+    if (!indices?.length) return
+
+    const leader = this.getGroupReferenceBall(indices, direction)
+    if (!leader) return
+
+    for (const index of indices) {
+      const ball = this.balls[index]
+      if (!ball) continue
+
+      ball.angle = leader.angle
+      ball.swingPlane = leader.swingPlane
+      ball.angularVelocity = 0
+    }
+  }
+
+  resetBallsOutside(activeIndices) {
+    const active = new Set(activeIndices)
+
+    for (let i = 0; i < this.balls.length; i++) {
+      if (active.has(i)) continue
+
+      const ball = this.balls[i]
+      ball.angle = 0
+      ball.angularVelocity = 0
+      ball.collisionForce = 0
+      ball.totalForce = 0
+      ball.acceleration = 0
+    }
+  }
+
+  enforceStationaryBalls(stationarySet) {
+    if (!stationarySet?.size) return
+
+    for (const index of stationarySet) {
+      const ball = this.balls[index]
+      if (!ball) continue
+
+      ball.angle = 0
+      ball.angularVelocity = 0
     }
   }
 

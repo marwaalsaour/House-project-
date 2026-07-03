@@ -613,11 +613,19 @@ export class NewtonCradle {
 
       let angle = this.angleFromPoint(point, leadBall, this.dragSwingPlane)
 
-      angle = this.moving.clampGroupAngle(this.draggingIndices, angle)
+      angle = this.moving.clampGroupAngle(
+        this.draggingIndices,
+        angle,
+        this.dragDirection
+      )
 
       const now = performance.now()
       this.updateDragAngularVelocity(angle, now)
-      this.moving.setGroupAngles(this.draggingIndices, angle)
+      this.moving.setGroupAngles(
+        this.draggingIndices,
+        angle,
+        this.dragDirection
+      )
       this.lastDragAngle = angle
       this.lastDragTime = now
 
